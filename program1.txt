@@ -1,0 +1,21 @@
+CONTEXT 1
+x = 5;
+y = 7;
+z = 1;
+x = 9;  //error
+
+CONTEXT 3
+x = 9;
+z = 3;
+
+DEFAULT 2  //error
+
+EXPRESSIONS
+
+(x{10} - y{2}) * z;           //error
+(x{1} + y{1}) * z{3} + y{3};  //error
+(x - y) * m{3};               //error
+
+
+
+

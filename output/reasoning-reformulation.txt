@@ -1,0 +1,47 @@
+Reasoning and Design Justification
+The construction of the SemanticVisitor class solves the problem by systematically implementing the specified design
+decisions to check each semantic constraint at the most appropriate point during the parse tree traversal.
+
+1. Data Structures for Storing Program State:
+(Decision 1: context_memory): A Map<Integer, Set<String>> was chosen to memorize the variables initialized in each
+context. This structure is highly effective:
+The Map allows for direct, O(1) average time access to any context using its integer ID as the key.
+The value, a Set<String>, stores the names of initialized variables. Using a Set is crucial for efficiently checking
+the re-initialization constraint (3.1). The add() method of a Set returns false if the element already exists,
+providing a simple and performant way to detect duplicates.
+(Decision 2: default_context): A simple Integer field is used to store the ID of the default context. This value is
+captured when the visitor encounters the default rule in the grammar and is used for all subsequent checks involving
+default context variables.
+
+2. Visitor Traversal and Two-Phase Analysis:
+The visitor pattern inherently performs a depth-first traversal of the parse tree. The implementation leverages this
+to create a natural two-phase analysis:
+Phase 1: Definition Gathering: The visitor first processes the contexts and default nodes. In visitContext and
+visitAssignment, it populates the context_memory map with all variable initializations. In visitDefault, it records the
+default_context ID. By the end of this phase, the analyzer has a complete "symbol table" representing the program's
+defined state.
+Phase 2: Usage Validation: After the definitions are gathered, the traversal continues to the expressions node. Here,
+the visitor methods visitVarCtxt (for x{10}) and visitVar (for x) use the previously populated context_memory and
+default_context to validate that every variable usage is correct.
+This separation ensures that all definitions are known before any usage is checked, which is a fundamental requirement
+for semantic analysis.
+
+3. Implementation of Semantic Constraint Checks:
+Each semantic constraint is checked within a specific visitor method, making the logic clear and tied directly to the
+relevant grammatical structure.
+(Constraint 3.1: Reinitialized Variable): This check is performed in visitAssignment. As the visitor encounters each
+variable initialization, it attempts to add the variable to the Set for the current_context. If the variable is already
+present, an error is reported. This is the earliest and most logical place to catch this error.
+(Constraint 3.2: Non-existent Default Context): This check is performed in visitDefault. Immediately after reading
+the default context number, it verifies if this number exists as a key in the context_memory map. This is the optimal
+point for this check, as all context definitions have been processed and are available for lookup.
+(Constraint 3.3: Reference to Non-existent Context): This is checked in visitVarCtxt whenever a variable with an
+explicit context (e.g., x{10}) is found. The analyzer checks if the context ID 10 is a key in context_memory.
+(Constraint 3.4: Reference to Uninitialized Variable): This check is handled in two distinct methods, covering both cases:
+For variables with an explicit context (x{c}), the visitVarCtxt method first validates the context's existence and then
+checks if the variable x is contained within the Set of initialized variables for context c.
+For variables using the default context (x), the visitVar method looks up the variable x in the Set corresponding to
+the stored default_context ID. This check is prudently nested inside a condition that ensures the default context
+itself was valid, preventing potential null pointer exceptions.
+By adhering to the specified design decisions and leveraging the structure of the ANTLR visitor pattern, this solution
+correctly and efficiently identifies all the required semantic errors in an LEC program.

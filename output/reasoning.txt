@@ -1,0 +1,59 @@
+How each rule is enforced (design rationale)
+
+
+Re‑initialization in the same context
+
+While visiting context: CONTEXT NUMBER assignments, we set a currentContext field and keep
+a per‑context map contextInits[ctxId] : var -> initLine.
+On each assignment, we check if the variable already exists in this map; if it does,
+we emit:
+Error: variable <v> reinitialized in context <id>.
+This is O(1) per assignment (hash lookup) and strictly local to the current context, as
+required. [problem-program | Txt]
+
+Non‑existent default context
+
+We first collect all declared context IDs in declaredContexts when visiting contexts.
+When visiting default: DEFAULT NUMBER, we record defaultContextId and immediately verify it
+exists in declaredContexts. If not, we report:
+Error: default context <id> does not exist.
+Downstream checks that rely on the default context short‑circuit if it’s invalid to avoid
+cascading noise. [problem-program | Txt]
+
+
+
+Variables with non‑existent contexts in expressions
+
+In visitVarCtxt (i.e., VARIABLE '{' NUMBER '}'), we first test whether the referenced context ID
+is in declaredContexts.
+If missing, we emit:
+Error: context <id> does not exist for variable <v> on line <line>.
+We stop there (no secondary “uninitialized” error) to match your expected output for cases
+like x{10}. [problem-program | Txt]
+
+
+
+Use of uninitialized variables
+
+For visitVarCtxt, after confirming the context exists, we consult contextInits[refCtxId] to
+ensure the variable was initialized in that context; if not, we report:
+Error: variable <v>{<id>} not initialized on line <line>.
+For bare visitVar (no braces), we first ensure the default context is valid; if so, we verify
+initialization inside contextInits[defaultContextId]. If missing, we report:
+Error: variable <v> not initialized on line <line>.
+The line numbers come from ctx.getStart().getLine(), which is stable across all those nodes.
+[problem-program | Txt]
+
+
+
+Why a single pass works:
+
+The grammar orders sections as contexts default expressions, which lets us collect declarations
+first, validate the default second, and validate usages last in a single tree walk.
+No multi‑pass or backpatching is necessary. [problem-program | Txt]
+
+Why a visitor (not listener):
+
+The visitor allows explicit control over traversal order and makes it easy to keep contextual
+state (currentContext) while descending into assignments. This keeps the code direct and readable
+for a modestly sized grammar like LC.

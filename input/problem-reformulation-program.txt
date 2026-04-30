@@ -1,0 +1,111 @@
+
+An LC program is a set of contextualized arithmetic expressions. Contexts are sections of the
+program in which variables are initialized with numeric constants (e.g., z = 1). An LC program
+can have one or more contexts. Every LC program has a default context (e.g., DEFAULT 2).
+LC expressions are constructed with arithmetic operators, numeric constants, and variables.
+The arithmetic operators are addition (+), subtraction (-), and multiplication (*). Numeric
+constants are positive integers or zero. The LC variable can reference a context (e.g., z{3}
+is a variable of context 3) or the default context (e.g., x).
+
+The following example shows a program written in the Contextualized Expressions Language (LC):
+CONTEXT 1
+x = 5;
+y = 7;
+z = 1;
+x = 9;  //error
+
+CONTEXT 3
+x = 9;
+z = 3;
+
+DEFAULT 2  //error
+
+EXPRESSIONS
+
+(x{10} - y{2}) * z;           //error
+(x{1} + y{1}) * z{3} + y{3};  //error
+(x - y) * m;                  //error
+
+
+
+----------------------------------------------------------------------------------------------------
+
+The LC language defines a set of semantic constraints that must be satisfied in order to
+interpret the LC program:
+
+(1) No variable can be initialized more than once in the same context (e.g., x = 9 in our
+example program).
+(2) Selecting a non-existent default context is not allowed (e.g., DEFAULT 2 in our
+example program).
+(3) The use of variables with non-existent contexts is not allowed (e.g., x{10} or y{2} in
+our example program).
+(4) The use of uninitialized variables is not allowed (e.g., y{3} in our example program).
+
+Construct an Antlr/Java v4 visitor for a semantic analyzer capable of detecting the above
+semantic restrictions:
+
+For example, running the semantic analyzer on the above program will output the following
+messages:
+
+Error: variable x reinitialized in context 1
+Error: default context 2 does not exist
+Error: context 10 does not exist for variable x on line 14
+Error: context 2 does not exist for variable y on line 14
+Error: variable y{3} not initialized on line 15
+
+---------------------------------------------------------------------------------------------------
+
+
+Consider the following decisions in the solution of the problem:
+
+(Decision 1)  You must memorize the variables for each context: context_memory
+
+             ---------------------------------------------
+             context | variables initialized in context
+
+             ---------------------------------------------
+
+
+(Decision 2) You must memorize the default context: default_context
+
+(Decision 3) Semantic constraints must be checked:
+
+             (3.1) Reinitialized variable in a context. For each assignment in a context,
+
+             it is checked whether the variable is already stored for that context.
+
+             (3.2) Non-existent default context. It is sufficient to check whether the default context occurs in memory_contexts.
+
+             (3.3) References to non-existent contexts in a variable. It is sufficient to check
+
+             whether the context occurs in memory_contexts.
+
+             (3.4) References to uninitialized variables in an expression. There are two cases:
+
+             For variables in the default context, their initialization is checked
+
+             in the default context stored in memory_contexts.
+
+             For the remaining variables, their initialization is checked in the corresponding context stored in memory_contexts.
+
+---------------------------------------------------------------------------------------------------
+The visitor must be based on the following grammar:
+
+// Parser Rules
+program: contexts default expressions EOF;
+contexts: (context)+;
+context: CONTEXT NUMBER assignments;
+assignments: (assignment)+;
+assignment: VARIABLE ASSIGN NUMBER SEMICOLON;
+default: DEFAULT NUMBER;
+expressions: EXPRESSIONS (expression SEMICOLON)*;
+expression: expression1 ((PLUS|MINUS) expression)?;
+expression1: expression2 (TIMES expression1)?;
+expression2: VARIABLE OPENBRACKET NUMBER CLOSEDBRACKET #VarCtxt
+| VARIABLE #Var
+| NUMBER #Num
+| OPENPARENTHESIS expression CLOSEDPARENTHESIS #ParExp
+;
+------------------------------------------------------------------------------------------
+Finally, construct a reasoning containing the main design decisions in order to
+justify that the construction problem has been solved.
